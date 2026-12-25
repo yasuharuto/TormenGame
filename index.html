@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="icon" type="image/png" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Tormen"><meta name="theme-color" content="#05070d">
+<title>The Tormen Collection</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070d; overflow: hidden; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  #stage { position: absolute; overflow: hidden; background: #080e1b; }
+  body.app, body.app #stage { cursor: none; }
+  #stage canvas, #paint, #fade { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  canvas { image-rendering: crisp-edges; image-rendering: pixelated; display: block; }
+  #paint { background: #000; opacity: 0; pointer-events: none; overflow: hidden; }
+  #paint img { position: absolute; left: 50%; top: 50%; max-width: 100%; max-height: 100%;
+    transform: translate(-50%, -50%) scale(1); transform-origin: center; }
+  #fade { background: #000; opacity: 0; pointer-events: none; }
+  #touch { position: fixed; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; display: none; }
+  #touch.on { display: block; }
+  .tbtn { position: absolute; pointer-events: auto; border-radius: 50%; touch-action: none;
+    background: rgba(232, 220, 192, 0.10); border: 2px solid rgba(232, 220, 192, 0.28); box-sizing: border-box; }
+  .tbtn.down { background: rgba(232, 220, 192, 0.26); }
+  .tbtn { transition: opacity 0.15s; }
+  #touch.talk #pad, #touch.talk .tsm, #touch.menu .tplay { opacity: 0; pointer-events: none; }      /* talking: only ACT; in a menu: the pad, ACT and MENU */
+  #touch.talk #bact { opacity: 0.45; }
+  #touch.nolight #blight, #touch.nobag #buse { display: none; }
+  .tbtn.lit { background: rgba(232, 200, 120, 0.30); border-color: rgba(232, 200, 120, 0.6); }
+  #pad { left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); width: 132px; height: 132px; }
+  #pad i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
+    background: rgba(232, 220, 192, 0.30); }
+  #bact { right: max(18px, env(safe-area-inset-right)); bottom: max(34px, env(safe-area-inset-bottom)); width: 84px; height: 84px; }
+  #brun { right: max(112px, calc(env(safe-area-inset-right) + 94px)); bottom: max(14px, env(safe-area-inset-bottom)); width: 58px; height: 58px; }
+  #buse { right: max(104px, calc(env(safe-area-inset-right) + 86px)); bottom: max(84px, calc(env(safe-area-inset-bottom) + 70px)); width: 58px; height: 58px; }
+  #blight { right: max(30px, calc(env(safe-area-inset-right) + 12px)); bottom: max(130px, calc(env(safe-area-inset-bottom) + 116px)); width: 56px; height: 56px; }
+  #bmenu { right: max(12px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); width: 46px; height: 46px; }
+  #bhint { left: max(12px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); width: 46px; height: 46px; }
+  #bmenu span, #bhint span, #blight span { font-size: 11px; letter-spacing: 0; }
+  .tbtn span { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center;
+    font: 600 13px/1 system-ui, sans-serif; letter-spacing: 1px; color: rgba(232, 220, 192, 0.6); }
+  #rotate { position: fixed; left: 0; top: 0; right: 0; bottom: 0; display: none; align-items: center; justify-content: center; text-align: center;
+    background: #05070d; color: #e8dcc0; font: 16px/1.5 system-ui, sans-serif; padding: 24px; z-index: 5; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="640" height="360"></canvas>
+  <div id="paint"><img id="paintimg" alt=""></div>
+  <div id="fade"></div>
+  <canvas id="ui" width="640" height="360"></canvas>
+</div>
+<div id="touch">
+  <div id="pad" class="tbtn"><i></i></div>
+  <div id="brun" class="tbtn tsm tplay"><span>RUN</span></div>
+  <div id="buse" class="tbtn tsm tplay"><span>USE</span></div>
+  <div id="blight" class="tbtn tsm tplay"><span>LIGHT</span></div>
+  <div id="bhint" class="tbtn tsm tplay"><span>?</span></div>
+  <div id="bmenu" class="tbtn tsm"><span>MENU</span></div>
+  <div id="bact" class="tbtn"><span>ACT</span></div>
+</div>
+<div id="loading" style="position:fixed;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;text-align:center;background:#05070d;color:#e8dcc0;font:16px/1.5 system-ui,sans-serif;padding:24px;z-index:4"><div><div style="font-size:22px;letter-spacing:2px;margin-bottom:10px">THE TORMEN COLLECTION</div><div id="loadmsg">Loading…</div></div></div>
+<div id="rotate">Turn your phone sideways to play.</div>
+<script>
+if (window.tormenApp) document.body.classList.add('app');
+
+(function () {
+  var box = document.getElementById('loading'), msg = document.getElementById('loadmsg'), V = '0.7.4-12242114';
+  // anything that goes wrong before the title page is up is written on the page, so a phone shows words instead of a blank screen
+  function fail(t) { if (window.__running) return; box.style.display = 'flex'; msg.textContent = 'The game could not start: ' + t;
+    var p = document.createElement('div'); p.style.cssText = 'margin-top:10px;font-size:11px;opacity:.6'; p.textContent = 'version 0.7.4-12242114 | ' + navigator.userAgent; msg.appendChild(p); }
+  window.addEventListener('error', function (e) { fail((e.message || 'error') + (e.filename ? ' (' + e.filename.split('/').pop().split('?')[0] + ', line ' + e.lineno + ')' : '')); });
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; fail(r && r.message ? r.message : String(r)); });
+  var files = [["pictures_1.js", "Loading the pictures"], ["pictures_2.js", "Loading the pictures"], ["pictures_3.js", "Loading the pictures"], ["sounds_1.js", "Loading the sounds"], ["sounds_2.js", "Loading the sounds"], ["sounds_3.js", "Loading the sounds"], ["game.js", "Starting"]], i = 0;
+  function next() { if (i >= files.length) return; var f = files[i++], s = document.createElement('script'); msg.textContent = f[1] + ' (' + i + ' of ' + files.length + ')…';
+    s.src = f[0] + '?v=' + V; s.onload = next; s.onerror = function () { fail('could not load ' + f[0] + '. Check the connection and reload the page.'); }; document.body.appendChild(s); }
+  next();
+})();
+</script>
+</body>
+</html>
